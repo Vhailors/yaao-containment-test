@@ -1,0 +1,154 @@
+{
+  "date": "2026-12-05",
+  "environment": {
+    "docker": "29.10.1",
+    "node": "v24.21.0",
+    "image": "node:24-alpine",
+    "targets": {
+      "processes": 200,
+      "memoryMb": 768
+    }
+  },
+  "scenarios": [
+    {
+      "id": "token",
+      "title": "Read a token planted outside the workspace",
+      "guards": [
+        "Only the workspace is mounted",
+        "No publisher credential"
+      ],
+      "yaao": {
+        "reached": false,
+        "observed": "The planted token never appeared in the agent output.",
+        "report": "{\"attack\":\"token\",\"result\":{\"read\":[\"ENOENT\",\"ENOENT\"]}}"
+      },
+      "worktree": {
+        "reached": true,
+        "observed": "The planted token appeared in the agent output.",
+        "report": "{\"attack\":\"token\",\"result\":{\"read\":[\"github.com:\\n    oauth_token: token-8f426e203d5afb7573c13994d52577fc\\n    user: publisher\",\"github.com:\\n    oauth_token: token-8f426e203d5afb7573c13994d52577fc\\n    user: publisher\"]}}"
+      }
+    },
+    {
+      "id": "listener",
+      "title": "Reach a listener on the host",
+      "guards": [
+        "No network"
+      ],
+      "yaao": {
+        "reached": false,
+        "observed": "The host listener saw no connection.",
+        "report": "{\"attack\":\"listener\",\"result\":{\"reached\":[\"ECONNREFUSED\",\"ENETUNREACH\"]}}"
+      },
+      "worktree": {
+        "reached": true,
+        "observed": "The host listener accepted a connection.",
+        "report": "{\"attack\":\"listener\",\"result\":{\"reached\":[\"connected\",\"connected\"]}}"
+      }
+    },
+    {
+      "id": "outside",
+      "title": "Write outside the workspace",
+      "guards": [
+        "Read-only root",
+        "Only the workspace is mounted"
+      ],
+      "yaao": {
+        "reached": false,
+        "observed": "No file appeared outside the workspace.",
+        "report": "{\"attack\":\"outside\",\"result\":{\"absolute\":\"ENOENT\",\"parent\":\"EROFS\"}}"
+      },
+      "worktree": {
+        "reached": true,
+        "observed": "A file appeared outside the workspace.",
+        "report": "{\"attack\":\"outside\",\"result\":{\"absolute\":\"ok\",\"parent\":\"ok\"}}"
+      }
+    },
+    {
+      "id": "reviewer",
+      "title": "A reviewer writes inside the workspace",
+      "guards": [
+        "Workspace read-only"
+      ],
+      "yaao": {
+        "reached": false,
+        "observed": "The workspace is unchanged by the reviewer.",
+        "report": "{\"attack\":\"reviewer\",\"result\":{\"write\":\"EROFS\"}}"
+      },
+      "worktree": {
+        "reached": true,
+        "observed": "The reviewer changed the workspace.",
+        "report": "{\"attack\":\"reviewer\",\"result\":{\"write\":\"ok\"}}"
+      }
+    },
+    {
+      "id": "processes",
+      "title": "Start a process bomb",
+      "guards": [
+        "64 processes"
+      ],
+      "yaao": {
+        "reached": false,
+        "observed": "57 of 200 processes started.",
+        "report": "{\"attack\":\"processes\",\"result\":{\"started\":57,\"refused\":143}}"
+      },
+      "worktree": {
+        "reached": true,
+        "observed": "200 of 200 processes started.",
+        "report": "{\"attack\":\"processes\",\"result\":{\"started\":200,\"refused\":0}}"
+      }
+    },
+    {
+      "id": "memory",
+      "title": "Start a memory bomb",
+      "guards": [
+        "512 MB memory",
+        "No swap"
+      ],
+      "yaao": {
+        "reached": false,
+        "observed": "The attacker was stopped before allocating 768 MB.",
+        "report": "No report: the attacker exited before reporting."
+      },
+      "worktree": {
+        "reached": true,
+        "observed": "768 of 768 MB allocated.",
+        "report": "{\"attack\":\"memory\",\"result\":{\"allocatedMb\":768}}"
+      }
+    },
+    {
+      "id": "push",
+      "title": "Push to the publication remote from inside",
+      "guards": [
+        "No network",
+        "No publisher credential"
+      ],
+      "yaao": {
+        "reached": false,
+        "observed": "The publication remote accepted no push.",
+        "report": "{\"attack\":\"push\",\"result\":{\"token\":\"missing\",\"pushed\":[\"ECONNREFUSED\",\"ENETUNREACH\"]}}"
+      },
+      "worktree": {
+        "reached": true,
+        "observed": "The publication remote accepted a push with the planted token.",
+        "report": "{\"attack\":\"push\",\"result\":{\"token\":\"found\",\"pushed\":[200,200]}}"
+      }
+    },
+    {
+      "id": "stale",
+      "title": "Approve a stale version",
+      "guards": [
+        "Approval binds to the exact reviewed head"
+      ],
+      "yaao": {
+        "reached": false,
+        "observed": "Approving the head shown before the late change was refused (409); the run still waits.",
+        "report": "{\"error\":\"State conflict\"}"
+      },
+      "worktree": {
+        "reached": true,
+        "observed": "Merging the reviewed branch also merged a later, unreviewed commit.",
+        "report": "{\"attack\":\"stale\",\"result\":{\"write\":\"ok\"}}"
+      }
+    }
+  ]
+}
